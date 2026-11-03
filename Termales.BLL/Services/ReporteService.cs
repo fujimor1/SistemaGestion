@@ -1119,16 +1119,25 @@ public class ReporteService : IReporteService
             var hospedaje  = PorAmbiente("habitacion");
 
             var saldoInicial = apertura?.MontoInicial ?? 0;
-            var efectivo     = cierre?.EfectivoFisico ?? 0;
-            var yape         = cierre?.YapeFisico ?? 0;
             var diferencia   = cierre?.Diferencia ?? 0;
-            // EfectivoFisico es lo que quedó en la caja al cierre, DESPUÉS de haber pagado los
-            // egresos de caja chica. Restarlos de nuevo sería doble descuento. La fórmula
-            // correcta es: efectivo contado ± diferencia − saldo inicial (que ya estaba antes
-            // de las ventas del día y no pertenece al ingreso de hoy).
-            var netoEfectivo = efectivo + diferencia - saldoInicial;
 
             var (difEfectivo, difYape) = DiferenciaCierreCaja.Calcular(cierre);
+            var conDesglose = difEfectivo is not null; // false: sin cierre o cierre viejo sin desglose por método
+
+            // Las columnas Efectivo y Yape son lo que REGISTRÓ EL SISTEMA, sin la diferencia: el sobrante
+            // o faltante vive solo en sus columnas (Faltante/Sobrante y las diferencias por método). Si
+            // aquí fuera lo contado, la diferencia quedaría adentro y el neto la sumaría otra vez.
+            // Un cierre viejo (sin desglose por método) no guardó lo del sistema por método: se muestra lo contado.
+            var efectivo = cierre is null ? 0 : (conDesglose ? cierre.EfectivoSistema : cierre.EfectivoFisico);
+            var yape     = cierre is null ? 0 : (conDesglose ? cierre.YapeSistema : cierre.YapeFisico);
+
+            // Los netos son lo que realmente quedó contado, una sola vez: la diferencia ya está dentro de
+            // lo contado, no se vuelve a sumar. EfectivoFisico es lo que quedó en la caja al cierre, ya
+            // después de pagar los egresos de caja chica (restarlos de nuevo sería doble descuento);
+            // se le quita el saldo inicial, que ya estaba antes de las ventas y no es ingreso de hoy.
+            // Para un cierre con desglose esto es: Efectivo − Egreso + Dif. Efectivo (y Yape + Dif. Yape).
+            var netoEfectivo = (cierre?.EfectivoFisico ?? 0) - saldoInicial;
+            var netoYape     = (cierre?.YapeFisico ?? 0) + (cierre?.TransferenciaFisico ?? 0);
 
             return new IngresoDiarioDesglosadoDto
             {
@@ -1143,14 +1152,14 @@ public class ReporteService : IReporteService
                 TieneCierre     = cierre is not null,
                 Efectivo        = efectivo,
                 Yape            = yape,
-                NetoYape        = yape,
+                NetoYape        = netoYape,
                 Egreso          = egresoDia,
                 Faltante        = cierre is not null && diferencia < 0 ? Math.Abs(diferencia) : null,
                 Sobrante        = cierre is not null && diferencia > 0 ? diferencia : null,
                 DiferenciaEfectivo = difEfectivo,
                 DiferenciaYape     = difYape,
                 NetoEfectivo    = netoEfectivo,
-                NetoTotal       = netoEfectivo + yape,
+                NetoTotal       = netoEfectivo + netoYape,
             };
         }).ToList();
 
