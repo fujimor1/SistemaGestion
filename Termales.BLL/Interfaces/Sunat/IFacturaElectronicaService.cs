@@ -20,4 +20,10 @@ public interface IFacturaElectronicaService
     /// contestó — es el respaldo real para poder entregarle el documento al cliente de todas formas.
     /// </summary>
     Task<ApiResponse<byte[]>> ObtenerRepresentacionImpresaAsync(int comprobanteId);
+
+    /// <summary>
+    /// El XML firmado tal como se envió a SUNAT, con el nombre estándar RUC-TipoDoc-Serie-Correlativo.xml.
+    /// Solo existe para facturas, boletas y notas de crédito emitidas por la facturación directa a SUNAT.
+    /// </summary>
+    Task<ApiResponse<(byte[] Contenido, string NombreArchivo)>> ObtenerXmlFirmadoAsync(int comprobanteId);
 }

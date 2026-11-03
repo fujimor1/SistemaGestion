@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml.Linq;
 using Microsoft.Extensions.Options;
 using Termales.BLL.Interfaces.Sunat;
@@ -139,6 +140,31 @@ public class FacturaElectronicaService : IFacturaElectronicaService
 
         var pdf = _representacionImpresaBuilder.Generar(comprobante, _empresaCfg, comprobanteSunat.HashDigestValue);
         return ApiResponse<byte[]>.Exitoso(pdf);
+    }
+
+    public async Task<ApiResponse<(byte[] Contenido, string NombreArchivo)>> ObtenerXmlFirmadoAsync(int comprobanteId)
+    {
+        var comprobante = await _uow.Comprobantes.ObtenerPorIdAsync(comprobanteId);
+        if (comprobante is null)
+            return ApiResponse<(byte[], string)>.Fallido("Comprobante no encontrado");
+
+        var tipoDoc = comprobante.TipoComprobante switch
+        {
+            "FI" => TipoDocFactura,
+            "BI" => TipoDocBoleta,
+            "NC" => TipoDocNotaCredito,
+            _ => null,
+        };
+        if (tipoDoc is null)
+            return ApiResponse<(byte[], string)>.Fallido("Este comprobante no tiene XML: solo las facturas, boletas y notas de crédito van a SUNAT");
+
+        var comprobanteSunat = await _uow.ComprobantesSunat.ObtenerPorComprobanteIdAsync(comprobanteId);
+        if (comprobanteSunat is null || string.IsNullOrWhiteSpace(comprobanteSunat.XmlFirmado))
+            return ApiResponse<(byte[], string)>.Fallido("Este comprobante no tiene un XML guardado (puede haberse emitido por otro medio antes de la facturación directa a SUNAT)");
+
+        // Nombre estándar de SUNAT: RUC-TipoDoc-Serie-Correlativo.xml
+        var nombre = $"{_sunatCfg.Ruc}-{tipoDoc}-{comprobante.Serie}-{comprobante.Numero}.xml";
+        return ApiResponse<(byte[], string)>.Exitoso((Encoding.UTF8.GetBytes(comprobanteSunat.XmlFirmado), nombre));
     }
 
     private async Task GuardarAsync(ComprobanteSunat comprobanteSunat, bool esNuevo)

@@ -183,6 +183,16 @@ public class ComprobantesController : ControllerBase
         return File(resultado.Data!, "application/pdf", $"comprobante-{id}.pdf");
     }
 
+    [HttpGet("{id:int}/xml")]
+    public async Task<IActionResult> ObtenerXml(int id)
+    {
+        var resultado = await _facturaElectronica.ObtenerXmlFirmadoAsync(id);
+        if (!resultado.Exito)
+            return BadRequest(resultado);
+
+        return File(resultado.Data.Contenido, "application/xml", resultado.Data.NombreArchivo);
+    }
+
     [HttpPost("{id:int}/nota-credito")]
     public async Task<IActionResult> EmitirNotaCredito(int id, [FromBody] EmitirNotaCreditoDto dto)
     {
