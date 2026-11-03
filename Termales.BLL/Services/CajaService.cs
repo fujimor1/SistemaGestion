@@ -271,6 +271,81 @@ public class CajaService : ICajaService
         return MapCierre(cierre);
     }
 
+    // ── Corrección de un cierre ya guardado ───────────────────────────────────
+
+    public async Task<CierreParaCorregirDto?> ObtenerCierrePorFechaAsync(DateTime fecha)
+    {
+        var dia = fecha.Date;
+        var cierre = await _db.CierresCaja.AsNoTracking().FirstOrDefaultAsync(c => c.Fecha.Date == dia);
+        return cierre is null ? null : await ArmarParaCorregirAsync(cierre);
+    }
+
+    public async Task<CierreParaCorregirDto> AjustarCierreAsync(int cierreCajaId, AjustarCierreDto dto, string usuario)
+    {
+        var cierre = await _db.CierresCaja.FirstOrDefaultAsync(c => c.CierreCajaId == cierreCajaId)
+            ?? throw new InvalidOperationException("Cierre de caja no encontrado");
+
+        var (resultado, error) = AjusteCierreCajaReglas.Aplicar(cierre, dto.DiferenciaEfectivo, dto.DiferenciaYape, dto.Motivo);
+        if (error is not null) throw new InvalidOperationException(error);
+
+        // El registro de la corrección y el cambio del cierre se guardan juntos: nunca queda uno sin el otro.
+        _db.AjustesCierreCaja.Add(new AjusteCierreCaja
+        {
+            CierreCajaId          = cierre.CierreCajaId,
+            Usuario               = usuario,
+            Motivo                = dto.Motivo.Trim(),
+            EfectivoFisicoAntes   = cierre.EfectivoFisico,
+            EfectivoFisicoDespues = resultado!.EfectivoFisico,
+            YapeFisicoAntes       = cierre.YapeFisico,
+            YapeFisicoDespues     = resultado.YapeFisico,
+            DiferenciaAntes       = cierre.Diferencia,
+            DiferenciaDespues     = resultado.Diferencia,
+        });
+        cierre.EfectivoFisico = resultado.EfectivoFisico;
+        cierre.YapeFisico     = resultado.YapeFisico;
+        cierre.Diferencia     = resultado.Diferencia;
+        await _db.SaveChangesAsync();
+
+        return await ArmarParaCorregirAsync(cierre);
+    }
+
+    private async Task<CierreParaCorregirDto> ArmarParaCorregirAsync(CierreCaja cierre)
+    {
+        var (esperadoEfectivo, esperadoYape) = DiferenciaCierreCaja.Esperados(cierre);
+        var (difEfectivo, difYape) = DiferenciaCierreCaja.Calcular(cierre);
+        var puede = esperadoEfectivo is not null && esperadoYape is not null;
+
+        var historial = await _db.AjustesCierreCaja.AsNoTracking()
+            .Where(a => a.CierreCajaId == cierre.CierreCajaId)
+            .OrderByDescending(a => a.FechaAjuste)
+            .ToListAsync();
+
+        return new CierreParaCorregirDto
+        {
+            Cierre = MapCierre(cierre),
+            PuedeCorregir = puede,
+            MotivoNoEditable = puede ? null
+                : "Este cierre es anterior al desglose por método de pago: no se puede repartir la diferencia entre efectivo y Yape/Plin.",
+            EfectivoEsperado   = esperadoEfectivo ?? 0,
+            YapeEsperado       = esperadoYape ?? 0,
+            DiferenciaEfectivo = difEfectivo ?? 0,
+            DiferenciaYape     = difYape ?? 0,
+            Historial = historial.Select(a => new AjusteCierreDto
+            {
+                AjusteCierreCajaId    = a.AjusteCierreCajaId,
+                FechaAjuste           = a.FechaAjuste,
+                Usuario               = a.Usuario,
+                Motivo                = a.Motivo,
+                EfectivoFisicoAntes   = a.EfectivoFisicoAntes,
+                EfectivoFisicoDespues = a.EfectivoFisicoDespues,
+                YapeFisicoAntes       = a.YapeFisicoAntes,
+                YapeFisicoDespues     = a.YapeFisicoDespues,
+                DiferenciaAntes       = a.DiferenciaAntes,
+                DiferenciaDespues     = a.DiferenciaDespues,
+            }).ToList(),
+        };
+    }
+
     // ── Mappers ───────────────────────────────────────────────────────────────
 
     private static AperturaCajaDto MapApertura(AperturaCaja a) => new()

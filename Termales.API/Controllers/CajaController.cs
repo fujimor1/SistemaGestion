@@ -96,4 +96,31 @@ public class CajaController : ControllerBase
             return BadRequest(new { mensaje = ex.Message });
         }
     }
+
+    // ── Corrección de un cierre ya guardado ───────────────────────────────────
+
+    [HttpGet("cierre/por-fecha")]
+    public async Task<IActionResult> ObtenerCierrePorFecha([FromQuery] DateTime fecha)
+    {
+        var cierre = await _service.ObtenerCierrePorFechaAsync(fecha);
+        return cierre is null
+            ? NotFound(new { mensaje = $"No hay un cierre de caja registrado el {fecha:dd/MM/yyyy}" })
+            : Ok(cierre);
+    }
+
+    /// <summary>Solo Supervisor: es dinero, y se puede tocar un día que ya se cerró.</summary>
+    [HttpPost("cierre/{id:int}/ajustar")]
+    [Authorize(Roles = Modulos.Supervisor)]
+    public async Task<IActionResult> AjustarCierre(int id, [FromBody] AjustarCierreDto dto)
+    {
+        try
+        {
+            var cierre = await _service.AjustarCierreAsync(id, dto, ObtenerUsuario());
+            return Ok(cierre);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { mensaje = ex.Message });
+        }
+    }
 }

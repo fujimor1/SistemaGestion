@@ -11,15 +11,25 @@ public static class DiferenciaCierreCaja
     /// puede repartir la diferencia.</summary>
     public static (decimal? Efectivo, decimal? Yape) Calcular(CierreCaja? cierre)
     {
+        var (esperadoEfectivo, esperadoYape) = Esperados(cierre);
+        if (esperadoEfectivo is null || esperadoYape is null) return (null, null);
+
+        var efectivo = cierre!.EfectivoFisico - esperadoEfectivo.Value;
+        // La transferencia contada se compara del lado digital, igual que en el cierre.
+        var yape = cierre.YapeFisico + cierre.TransferenciaFisico - esperadoYape.Value;
+        return (efectivo, yape);
+    }
+
+    /// <summary>Lo que debería haber por método según el sistema: efectivo = apertura + ventas en
+    /// efectivo - egresos (los egresos salen físicamente de la caja y la apertura ya estaba);
+    /// Yape/Plin = ventas Yape/Plin. Null/null si no hay cierre o es un cierre viejo sin desglose.</summary>
+    public static (decimal? Efectivo, decimal? Yape) Esperados(CierreCaja? cierre)
+    {
         if (cierre is null) return (null, null);
 
         var tieneDesglose = cierre.EfectivoSistema != 0 || cierre.YapeSistema != 0 || cierre.TotalSistema == 0;
         if (!tieneDesglose) return (null, null);
 
-        // Los egresos salen físicamente del efectivo; la apertura ya estaba en caja.
-        var efectivo = cierre.EfectivoFisico - (cierre.MontoApertura + cierre.EfectivoSistema - cierre.TotalEgresos);
-        // La transferencia contada se compara del lado digital, igual que en el cierre.
-        var yape = cierre.YapeFisico + cierre.TransferenciaFisico - cierre.YapeSistema;
-        return (efectivo, yape);
+        return (cierre.MontoApertura + cierre.EfectivoSistema - cierre.TotalEgresos, cierre.YapeSistema);
     }
 }

@@ -63,6 +63,7 @@ public class TermalesDbContext : DbContext
     public DbSet<AperturaCaja> AperturasCaja => Set<AperturaCaja>();
     public DbSet<EgresoCajaChica> EgresosCajaChica => Set<EgresoCajaChica>();
     public DbSet<CierreCaja> CierresCaja => Set<CierreCaja>();
+    public DbSet<AjusteCierreCaja> AjustesCierreCaja => Set<AjusteCierreCaja>();
 
     // Módulo de compras
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
