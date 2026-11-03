@@ -15,6 +15,7 @@ public class TermalesDbContext : DbContext
 
     // Módulo principal
     public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<ConsumoEmpresa> ConsumosEmpresa => Set<ConsumoEmpresa>();
     public DbSet<Piscina> Piscinas => Set<Piscina>();
     public DbSet<Habitacion> Habitaciones => Set<Habitacion>();
     public DbSet<Servicio> Servicios => Set<Servicio>();

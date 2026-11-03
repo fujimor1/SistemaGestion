@@ -95,6 +95,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISolicitudAnulacionService, SolicitudAnulacionService>();
         services.AddScoped<IReciboPrinterService, ReciboPrinterService>();
         services.AddScoped<IComprobanteService, ComprobanteService>();
+        services.AddScoped<IConsumoEmpresaService, ConsumoEmpresaService>();
 
         // Facturación electrónica directa con SUNAT (Factura, Boleta y Nota de Crédito)
         services.Configure<SunatSettings>(config.GetSection("Sunat"));
