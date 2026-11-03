@@ -56,6 +56,74 @@ namespace Termales.DAL.Migrations
                     b.ToTable("aforos", "public");
                 });
 
+            modelBuilder.Entity("Termales.Entities.Models.Caja.AjusteCierreCaja", b =>
+                {
+                    b.Property<int>("AjusteCierreCajaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("ajuste_cierre_caja_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("AjusteCierreCajaId"));
+
+                    b.Property<int>("CierreCajaId")
+                        .HasColumnType("integer")
+                        .HasColumnName("cierre_caja_id");
+
+                    b.Property<decimal>("DiferenciaAntes")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("diferencia_antes");
+
+                    b.Property<decimal>("DiferenciaDespues")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("diferencia_despues");
+
+                    b.Property<decimal>("EfectivoFisicoAntes")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("efectivo_fisico_antes");
+
+                    b.Property<decimal>("EfectivoFisicoDespues")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("efectivo_fisico_despues");
+
+                    b.Property<DateTime>("FechaAjuste")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("fecha_ajuste")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("usuario");
+
+                    b.Property<decimal>("YapeFisicoAntes")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("yape_fisico_antes");
+
+                    b.Property<decimal>("YapeFisicoDespues")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("yape_fisico_despues");
+
+                    b.HasKey("AjusteCierreCajaId");
+
+                    b.HasIndex("CierreCajaId");
+
+                    b.ToTable("ajustes_cierre_caja", "caja");
+                });
+
             modelBuilder.Entity("Termales.Entities.Models.Caja.AperturaCaja", b =>
                 {
                     b.Property<int>("AperturaCajaId")
@@ -252,6 +320,37 @@ namespace Termales.DAL.Migrations
                     b.HasIndex("Fecha");
 
                     b.ToTable("egresos_caja_chica", "caja");
+                });
+
+            modelBuilder.Entity("Termales.Entities.Models.CanjeLoteLinea", b =>
+                {
+                    b.Property<int>("CanjeLoteLineaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("canje_lote_linea_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("CanjeLoteLineaId"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad");
+
+                    b.Property<int>("ComprobanteDetalleId")
+                        .HasColumnType("integer")
+                        .HasColumnName("comprobante_detalle_id");
+
+                    b.Property<int>("ComprobanteLoteId")
+                        .HasColumnType("integer")
+                        .HasColumnName("comprobante_lote_id");
+
+                    b.HasKey("CanjeLoteLineaId");
+
+                    b.HasIndex("ComprobanteDetalleId");
+
+                    b.HasIndex("ComprobanteLoteId", "ComprobanteDetalleId")
+                        .IsUnique();
+
+                    b.ToTable("canje_lote_lineas", "public");
                 });
 
             modelBuilder.Entity("Termales.Entities.Models.Cliente", b =>
@@ -892,6 +991,12 @@ namespace Termales.DAL.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("enlace_pdf");
 
+                    b.Property<bool>("EsCanjeLote")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("es_canje_lote");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1111,6 +1216,104 @@ namespace Termales.DAL.Migrations
                     b.HasKey("ComprobanteId");
 
                     b.ToTable("comprobantes_sunat", "public");
+                });
+
+            modelBuilder.Entity("Termales.Entities.Models.ConsumoEmpresa", b =>
+                {
+                    b.Property<int>("ConsumoEmpresaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("consumo_empresa_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ConsumoEmpresaId"));
+
+                    b.Property<bool>("Anulado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("anulado");
+
+                    b.Property<string>("AnuladoPor")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("anulado_por");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("area");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad");
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("integer")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<DateTime?>("FechaAnulacion")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("fecha_anulacion");
+
+                    b.Property<DateTime>("FechaRegistro")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("fecha_registro")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_anulacion");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("precio_unitario");
+
+                    b.Property<int>("ReferenciaId")
+                        .HasColumnType("integer")
+                        .HasColumnName("referencia_id");
+
+                    b.Property<string>("ReferenciaTipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("referencia_tipo");
+
+                    b.Property<string>("RegistradoPor")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("registrado_por");
+
+                    b.Property<int?>("SalidaProductoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("salida_producto_id");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("ConsumoEmpresaId");
+
+                    b.HasIndex("SalidaProductoId");
+
+                    b.HasIndex("ClienteId", "Fecha");
+
+                    b.ToTable("consumos_empresa", "public");
                 });
 
             modelBuilder.Entity("Termales.Entities.Models.Empleado", b =>
@@ -2169,12 +2372,42 @@ namespace Termales.DAL.Migrations
                     b.Navigation("TipoServicio");
                 });
 
+            modelBuilder.Entity("Termales.Entities.Models.Caja.AjusteCierreCaja", b =>
+                {
+                    b.HasOne("Termales.Entities.Models.Caja.CierreCaja", "CierreCaja")
+                        .WithMany()
+                        .HasForeignKey("CierreCajaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CierreCaja");
+                });
+
             modelBuilder.Entity("Termales.Entities.Models.Caja.EgresoCajaChica", b =>
                 {
                     b.HasOne("Termales.Entities.Models.Compras.Compra", null)
                         .WithMany()
                         .HasForeignKey("CompraId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Termales.Entities.Models.CanjeLoteLinea", b =>
+                {
+                    b.HasOne("Termales.Entities.Models.ComprobanteDetalle", "ComprobanteDetalle")
+                        .WithMany()
+                        .HasForeignKey("ComprobanteDetalleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Termales.Entities.Models.Comprobante", "ComprobanteLote")
+                        .WithMany("LineasCanje")
+                        .HasForeignKey("ComprobanteLoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ComprobanteDetalle");
+
+                    b.Navigation("ComprobanteLote");
                 });
 
             modelBuilder.Entity("Termales.Entities.Models.Comedor.ItemMenu", b =>
@@ -2355,6 +2588,24 @@ namespace Termales.DAL.Migrations
                         .IsRequired();
 
                     b.Navigation("Comprobante");
+                });
+
+            modelBuilder.Entity("Termales.Entities.Models.ConsumoEmpresa", b =>
+                {
+                    b.HasOne("Termales.Entities.Models.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Termales.Entities.Models.Inventario.SalidaProducto", "SalidaProducto")
+                        .WithMany()
+                        .HasForeignKey("SalidaProductoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Cliente");
+
+                    b.Navigation("SalidaProducto");
                 });
 
             modelBuilder.Entity("Termales.Entities.Models.HabitacionItem", b =>
@@ -2608,6 +2859,8 @@ namespace Termales.DAL.Migrations
             modelBuilder.Entity("Termales.Entities.Models.Comprobante", b =>
                 {
                     b.Navigation("Detalles");
+
+                    b.Navigation("LineasCanje");
                 });
 
             modelBuilder.Entity("Termales.Entities.Models.Habitacion", b =>
