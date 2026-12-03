@@ -427,13 +427,37 @@ public class OrdenService : IOrdenService
         orden.Total -= detalle.PrecioUnitario * detalle.Cantidad;
         detalle.Estado = EstadoOrdenDetalle.Cancelado;
 
+        var seCierra = !orden.Detalles.Any(d =>
+            d.Estado != EstadoOrdenDetalle.Cancelado && d.ComprobanteId is null);
+        if (seCierra)
+            await CerrarSinPendientesAsync(orden);
+
         await _uow.Ordenes.ActualizarAsync(orden);
         await _uow.GuardarCambiosAsync();
 
         var ordenDto = MapearDto(orden);
         await _hub.Clients.Group($"mesero-{orden.UsuarioId}").SendAsync("ItemActualizado", MapearDetalleDto(detalle));
+        if (seCierra && orden.MesaId is int mesaIdLiberada)
+            await _hub.Clients.All.SendAsync("MesaDisponible", mesaIdLiberada);
 
         return ApiResponse<OrdenDto>.Exitoso(ordenDto, "Ítem eliminado de la orden");
+    }
+
+    // Cierra una orden que se quedó sin nada por cobrar al anular su último ítem
+    // pendiente: Pagada si algo se llegó a cobrar, Cancelada si se anuló todo.
+    private async Task CerrarSinPendientesAsync(Orden orden)
+    {
+        if (orden.Detalles.Any(d => d.ComprobanteId is not null))
+        {
+            orden.Estado = EstadoOrden.Pagada;
+        }
+        else
+        {
+            orden.Estado = EstadoOrden.Cancelada;
+            orden.MotivoCancelacion = "Se anularon todos los ítems";
+        }
+        orden.FechaCierre = DateTime.UtcNow;
+        await LiberarMesaAsync(orden);
     }
 
     // El dispositivo que pide la pre-cuenta puede manejar su propia impresión (ej. tablet
@@ -489,10 +513,13 @@ public class OrdenService : IOrdenService
     }
 
     // Reverso de ConsumirRecetaAsync / del descuento de stock de tienda,
-    // para cuando se cancela una orden que ya había descontado stock.
+    // para cuando se cancela una orden que ya había descontado stock. Los
+    // ítems ya anulados devolvieron su stock al anularse, y los ya cobrados
+    // se vendieron: ninguno de los dos se devuelve acá.
     private async Task DevolverRecetaAsync(Orden orden)
     {
-        foreach (var detalle in orden.Detalles)
+        foreach (var detalle in orden.Detalles.Where(d =>
+                     d.Estado != EstadoOrdenDetalle.Cancelado && d.ComprobanteId is null))
             await DevolverStockDetalleAsync(detalle);
     }
 
