@@ -10,6 +10,9 @@ public class SalidaInsumoRepository : GenericRepository<SalidaInsumo>, ISalidaIn
 {
     public SalidaInsumoRepository(TermalesDbContext context) : base(context) { }
 
+    public async Task<int> UltimoTicketAsync() =>
+        await _dbSet.MaxAsync(s => s.TicketNumero) ?? 0;
+
     public async Task<IEnumerable<SalidaInsumo>> ObtenerPorInsumoAsync(int insumoId) =>
         await _dbSet
             .Where(s => s.InsumoId == insumoId)

@@ -11,6 +11,7 @@ public class SalidaInsumoDto
     public string? Motivo { get; set; }
     public string? Observacion { get; set; }
     public string? RegistradoPor { get; set; }
+    public int? TicketNumero { get; set; }
 }
 
 public class RegistrarSalidaInsumoDto

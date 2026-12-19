@@ -16,6 +16,15 @@ public class SalidaProductoRepository : GenericRepository<SalidaProducto>, ISali
             .OrderByDescending(s => s.Fecha)
             .ToListAsync();
 
+    public async Task<IEnumerable<SalidaProducto>> ObtenerPorTicketAsync(int ticketNumero) =>
+        await _dbSet.Include(s => s.Producto)
+            .Where(s => s.TicketNumero == ticketNumero)
+            .OrderBy(s => s.SalidaProductoId)
+            .ToListAsync();
+
+    public async Task<int> UltimoTicketAsync() =>
+        await _dbSet.MaxAsync(s => s.TicketNumero) ?? 0;
+
     public async Task<IEnumerable<SalidaProducto>> ObtenerHistorialAsync(
         DateTime? desde, DateTime? hasta, int? productoId, string? motivo) =>
         await _dbSet

@@ -17,6 +17,7 @@ public class SalidaInsumoConfiguration : IEntityTypeConfiguration<SalidaInsumo>
         builder.Property(s => s.Motivo).HasColumnName("motivo").HasMaxLength(100);
         builder.Property(s => s.Observacion).HasColumnName("observacion").HasMaxLength(300);
         builder.Property(s => s.RegistradoPor).HasColumnName("registrado_por").HasMaxLength(100);
+        builder.Property(s => s.TicketNumero).HasColumnName("ticket_numero");
 
         builder.HasOne(s => s.Insumo)
             .WithMany()

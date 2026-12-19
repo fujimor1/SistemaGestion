@@ -85,6 +85,14 @@ public class HabitacionService : IHabitacionService
             // Al liberar, la habitación queda pendiente de limpieza — el personal de
             // limpieza la marca lista antes de poder asignarla a un cliente nuevo.
             h.EstadoLimpieza = EstadoLimpieza.PorLimpiar;
+
+            // Si la ocupación venía de una reserva en curso, esa estadía termina acá.
+            var enCurso = await _uow.ReservasHabitacion.ObtenerEnCursoPorHabitacionAsync(id);
+            if (enCurso is not null)
+            {
+                enCurso.Estado = EstadoReservaHabitacion.Finalizada;
+                await _uow.ReservasHabitacion.ActualizarAsync(enCurso);
+            }
         }
         await _uow.Habitaciones.ActualizarAsync(h);
         await _uow.GuardarCambiosAsync();

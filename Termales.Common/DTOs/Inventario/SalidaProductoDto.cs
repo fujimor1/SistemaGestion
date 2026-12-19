@@ -9,6 +9,8 @@ public class SalidaProductoDto
     public DateTime Fecha { get; set; }
     public string? Motivo { get; set; }
     public string? Observacion { get; set; }
+    public int? TicketNumero { get; set; }
+    public string? RegistradoPor { get; set; }
 }
 
 public class RegistrarSalidaProductoDto

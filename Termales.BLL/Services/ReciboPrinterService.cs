@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using Termales.BLL.Interfaces;
 using Termales.BLL.Services.Comedor;
+using Termales.Common.DTOs;
 using Termales.Common.DTOs.Comprobante;
 using Termales.Common.Settings;
 using Termales.Common.Utils;
@@ -114,6 +115,62 @@ public class ReciboPrinterService : IReciboPrinterService
         {
             Console.ForegroundColor = ConsoleColor.Yellow;
             Console.WriteLine($"[ReciboPrinter] No se pudo imprimir la pre-cuenta de \"{mesaLabel}\": {ex.Message}");
+            Console.ResetColor();
+        }
+    }
+
+    public async Task ImprimirReservaHabitacionAsync(ReservaHabitacionDto reserva)
+    {
+        if (!_cfg.Activa) return;
+
+        try
+        {
+            var bytes = ConstruirTicketReservaHabitacion(reserva);
+
+            if (string.Equals(_cfg.Modo, "bridge", StringComparison.OrdinalIgnoreCase))
+                await ImprimirBridgeAsync(bytes);
+            else if (string.Equals(_cfg.Modo, "usb", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!OperatingSystem.IsWindows())
+                    throw new PlatformNotSupportedException("El modo de impresión \"usb\" solo está disponible cuando el API corre en Windows");
+                await ImprimirUsbAsync(bytes);
+            }
+            else
+                await ImprimirRedAsync(bytes);
+        }
+        catch (Exception ex)
+        {
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine($"[ReciboPrinter] No se pudo imprimir la reserva {reserva.NumeroFormateado}: {ex.Message}");
+            Console.ResetColor();
+        }
+    }
+
+    public async Task ImprimirSalidaInventarioAsync(
+        int ticketNumero, DateTime fechaUtc, string? motivo, string? responsable, string? observacion,
+        IEnumerable<(decimal Cantidad, string Descripcion)> items)
+    {
+        if (!_cfg.Activa) return;
+
+        try
+        {
+            var bytes = ConstruirTicketSalidaInventario(ticketNumero, fechaUtc, motivo, responsable, observacion, items);
+
+            if (string.Equals(_cfg.Modo, "bridge", StringComparison.OrdinalIgnoreCase))
+                await ImprimirBridgeAsync(bytes);
+            else if (string.Equals(_cfg.Modo, "usb", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!OperatingSystem.IsWindows())
+                    throw new PlatformNotSupportedException("El modo de impresión \"usb\" solo está disponible cuando el API corre en Windows");
+                await ImprimirUsbAsync(bytes);
+            }
+            else
+                await ImprimirRedAsync(bytes);
+        }
+        catch (Exception ex)
+        {
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine($"[ReciboPrinter] No se pudo imprimir el ticket de salida SIP-{ticketNumero:D4}: {ex.Message}");
             Console.ResetColor();
         }
     }
@@ -333,6 +390,123 @@ public class ReciboPrinterService : IReciboPrinterService
         Escribir(ms, "");
         Escribir(ms, "Este documento no es un");
         Escribir(ms, "comprobante de pago");
+        Escribir(ms, "");
+        Escribir(ms, "");
+
+        ms.WriteByte(GS); ms.WriteByte(0x56); ms.WriteByte(0x01); // GS V 1 — corte parcial
+
+        return ms.ToArray();
+    }
+
+    // Ticket de reserva de habitación. El adelanto es informativo (no es un cobro,
+    // no abre el cajón); el total y el adelanto los pone el encargado.
+    private byte[] ConstruirTicketReservaHabitacion(ReservaHabitacionDto r)
+    {
+        var ancho = _cfg.AnchoTicket;
+        var lineaFina   = new string('-', ancho);
+        var lineaGruesa = new string('=', ancho);
+        const int etiqueta = 10;
+        string Fecha(DateOnly f, string? hora) =>
+            $"{f:dd/MM/yyyy}" + (string.IsNullOrWhiteSpace(hora) ? "" : $" {hora}");
+
+        using var ms = new MemoryStream();
+        ms.WriteByte(ESC); ms.WriteByte(0x40); // ESC @ — reset/inicializar
+
+        Alinear(ms, centrado: true);
+        Escribir(ms, lineaGruesa);
+        EscribirNegrita(ms, CentrarTexto("RESERVA DE HABITACION", ancho));
+        if (!string.IsNullOrWhiteSpace(_empresa.RazonSocial))
+            Escribir(ms, _empresa.RazonSocial);
+        Escribir(ms, lineaGruesa);
+
+        Alinear(ms, centrado: false);
+        Escribir(ms, $"{"Reserva".PadRight(etiqueta)}: {r.NumeroFormateado}");
+        Escribir(ms, $"{"Estado".PadRight(etiqueta)}: {r.EstadoDescripcion}");
+        Escribir(ms, $"{"Fecha".PadRight(etiqueta)}: {r.FechaCreacion.AddHours(-5):dd/MM/yyyy HH:mm}"); // Lima, UTC-5 fijo
+        Escribir(ms, $"{"DNI".PadRight(etiqueta)}: {r.Dni}");
+        Escribir(ms, $"{"Resp.".PadRight(etiqueta)}: {(string.IsNullOrWhiteSpace(r.RegistradoPor) ? "-" : r.RegistradoPor)}");
+        Escribir(ms, lineaFina);
+
+        Escribir(ms, $"{"Habitacion".PadRight(etiqueta)}: {r.HabitacionNombre}");
+        Escribir(ms, $"{"Check-in".PadRight(etiqueta)}: {Fecha(r.FechaIngreso, r.HoraIngreso)}");
+        Escribir(ms, $"{"Check-out".PadRight(etiqueta)}: {Fecha(r.FechaSalida, r.HoraSalida)}");
+        Escribir(ms, $"{"Estancia".PadRight(etiqueta)}: {r.Noches} {(r.Noches == 1 ? "noche" : "noches")}");
+        Escribir(ms, lineaFina);
+
+        Escribir(ms, FormatearLineaMonto("Tarifa por noche", r.TarifaNoche, ancho));
+        Escribir(ms, lineaGruesa);
+        EscribirNegrita(ms, FormatearLineaMonto("TOTAL", r.Total, ancho));
+        Escribir(ms, FormatearLineaMonto("Adelanto", r.Adelanto, ancho));
+        EscribirNegrita(ms, FormatearLineaMonto("PENDIENTE", r.Pendiente, ancho));
+        Escribir(ms, lineaGruesa);
+
+        if (!string.IsNullOrWhiteSpace(r.Observaciones))
+            Escribir(ms, $"Obs: {r.Observaciones}");
+
+        Alinear(ms, centrado: true);
+        Escribir(ms, "");
+        Escribir(ms, $"Impreso {AhoraLima():dd/MM/yyyy HH:mm}");
+        Escribir(ms, "");
+        Escribir(ms, "");
+
+        ms.WriteByte(GS); ms.WriteByte(0x56); ms.WriteByte(0x01); // GS V 1 — corte parcial
+
+        return ms.ToArray();
+    }
+
+    // Ticket de salida de inventario de tienda: número correlativo (SIP-0001...),
+    // responsable = usuario logueado, detalle cantidad/descripción y total de unidades.
+    // Sin cajón ni firmas.
+    private byte[] ConstruirTicketSalidaInventario(
+        int ticketNumero, DateTime fechaUtc, string? motivo, string? responsable, string? observacion,
+        IEnumerable<(decimal Cantidad, string Descripcion)> items)
+    {
+        var ancho = _cfg.AnchoTicket;
+        var lineaFina   = new string('-', ancho);
+        var lineaGruesa = new string('=', ancho);
+        var fecha = fechaUtc.AddHours(-5); // Lima, UTC-5 fijo
+        var lista = items.ToList();
+        var anchoDesc = Math.Max(ancho - ColCantidad, 4);
+
+        using var ms = new MemoryStream();
+        ms.WriteByte(ESC); ms.WriteByte(0x40); // ESC @ — reset/inicializar
+
+        Alinear(ms, centrado: true);
+        Escribir(ms, lineaGruesa);
+        EscribirNegrita(ms, CentrarTexto("SALIDA DE INVENTARIO", ancho));
+        if (!string.IsNullOrWhiteSpace(_empresa.RazonSocial))
+            Escribir(ms, _empresa.RazonSocial);
+        Escribir(ms, lineaGruesa);
+
+        Alinear(ms, centrado: false);
+        Escribir(ms, $"{"Ticket".PadRight(8)}: SIP-{ticketNumero:D4}");
+        Escribir(ms, $"{"Fecha".PadRight(8)}: {fecha:dd/MM/yyyy HH:mm}");
+        if (!string.IsNullOrWhiteSpace(motivo))
+            Escribir(ms, $"{"Motivo".PadRight(8)}: {motivo}");
+        Escribir(ms, $"{"Resp.".PadRight(8)}: {(string.IsNullOrWhiteSpace(responsable) ? "-" : responsable)}");
+        Escribir(ms, lineaFina);
+
+        Escribir(ms, "CANT".PadRight(ColCantidad) + "DESCRIPCION");
+        Escribir(ms, lineaFina);
+        foreach (var (cantidad, descripcion) in lista)
+        {
+            var desc = descripcion.Length > anchoDesc ? descripcion[..(anchoDesc - 1)] + "." : descripcion;
+            var cantTxt = cantidad == Math.Truncate(cantidad)
+                ? cantidad.ToString("0", CultureInfo.InvariantCulture)
+                : cantidad.ToString("0.##", CultureInfo.InvariantCulture);
+            Escribir(ms, cantTxt.PadRight(ColCantidad) + desc);
+        }
+        Escribir(ms, lineaGruesa);
+
+        var totalUnidades = lista.Sum(i => i.Cantidad);
+        EscribirNegrita(ms, $"TOTAL ARTICULOS: {totalUnidades.ToString("0.##", CultureInfo.InvariantCulture)} {(totalUnidades == 1 ? "unidad" : "unidades")}");
+        if (!string.IsNullOrWhiteSpace(observacion))
+            Escribir(ms, $"Obs: {observacion}");
+        Escribir(ms, lineaFina);
+
+        Alinear(ms, centrado: true);
+        Escribir(ms, "");
+        Escribir(ms, $"Impreso {AhoraLima():dd/MM/yyyy HH:mm}");
         Escribir(ms, "");
         Escribir(ms, "");
 

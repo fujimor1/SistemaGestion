@@ -1,3 +1,4 @@
+using Termales.Common.DTOs;
 using Termales.Common.DTOs.Comprobante;
 using Termales.Entities.Enums;
 
@@ -29,4 +30,18 @@ public interface IReciboPrinterService
     /// ImprimirAsync.
     /// </summary>
     Task ImprimirPreCuentaAsync(string mesaLabel, string? mesero, IEnumerable<ItemReciboDto> items, decimal total);
+
+    /// <summary>
+    /// Imprime el ticket de una reserva de habitación (sin abrir el cajón — el adelanto
+    /// es informativo). Nunca lanza, igual que ImprimirAsync.
+    /// </summary>
+    Task ImprimirReservaHabitacionAsync(ReservaHabitacionDto reserva);
+
+    /// <summary>
+    /// Imprime el ticket de salida de inventario de tienda (sin abrir el cajón —
+    /// no es un cobro). Nunca lanza, igual que ImprimirAsync.
+    /// </summary>
+    Task ImprimirSalidaInventarioAsync(
+        int ticketNumero, DateTime fechaUtc, string? motivo, string? responsable, string? observacion,
+        IEnumerable<(decimal Cantidad, string Descripcion)> items);
 }

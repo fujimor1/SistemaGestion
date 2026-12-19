@@ -18,6 +18,7 @@ public class TermalesDbContext : DbContext
     public DbSet<ConsumoEmpresa> ConsumosEmpresa => Set<ConsumoEmpresa>();
     public DbSet<Piscina> Piscinas => Set<Piscina>();
     public DbSet<Habitacion> Habitaciones => Set<Habitacion>();
+    public DbSet<ReservaHabitacion> ReservasHabitacion => Set<ReservaHabitacion>();
     public DbSet<Servicio> Servicios => Set<Servicio>();
     public DbSet<Reserva> Reservas => Set<Reserva>();
     public DbSet<ReservaServicio> ReservaServicios => Set<ReservaServicio>();

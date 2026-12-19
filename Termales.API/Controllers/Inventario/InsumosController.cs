@@ -28,6 +28,12 @@ public class InsumosController : ControllerBase
         _reciboPrinter = reciboPrinter;
     }
 
+    // Responsable = usuario logueado (claim "name" del JWT), igual que en Comprobantes y en las salidas de tienda.
+    // User.Identity.Name viene vacío con nuestro token, y las salidas quedaban como "Sistema"/sin responsable.
+    private string Responsable() =>
+        User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Name)?.Value
+        ?? User.Identity?.Name ?? "Sistema";
+
     [HttpGet("{ambiente}")]
     public async Task<IActionResult> ObtenerPorAmbiente(string ambiente)
     {
@@ -95,7 +101,7 @@ public class InsumosController : ControllerBase
         dto.InsumoId = id;
         try
         {
-            var salida = await _salidaService.RegistrarAsync(dto, User.Identity?.Name);
+            var salida = await _salidaService.RegistrarAsync(dto, Responsable());
             return Ok(salida);
         }
         catch (InvalidOperationException ex)
@@ -103,6 +109,10 @@ public class InsumosController : ControllerBase
             return BadRequest(new { mensaje = ex.Message });
         }
     }
+
+    [HttpGet("salidas/siguiente-ticket")]
+    public async Task<IActionResult> SiguienteTicket() =>
+        Ok(new { ticketNumero = await _salidaService.SiguienteTicketAsync() });
 
     [HttpGet("salidas/historial")]
     public async Task<IActionResult> HistorialSalidas(
@@ -122,7 +132,7 @@ public class InsumosController : ControllerBase
             return BadRequest(new { mensaje = "El lote debe tener al menos una línea" });
         try
         {
-            var registradoPor = User.Identity?.Name ?? "Sistema";
+            var registradoPor = Responsable();
             var resultados = await _salidaService.RegistrarLoteAsync(dto, registradoPor);
             return Ok(resultados);
         }
@@ -167,6 +177,8 @@ public class InsumosController : ControllerBase
         }
 
         var resultados = new List<Termales.Common.DTOs.Inventario.SalidaInsumoDto>();
+        // Un solo ticket (SIP-####) para todo el consumo actual.
+        var ticketNumero = await _salidaService.SiguienteTicketAsync();
         foreach (var item in dto.Items)
         {
             var salida = await _salidaService.RegistrarAsync(new RegistrarSalidaInsumoDto
@@ -174,7 +186,7 @@ public class InsumosController : ControllerBase
                 InsumoId = item.InsumoId,
                 Cantidad = item.Cantidad,
                 Observacion = $"Consumo actual — {dto.Ambiente}",
-            });
+            }, Responsable(), ticketNumero);
             resultados.Add(salida);
         }
 

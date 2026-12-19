@@ -30,7 +30,9 @@ public class SalidaInsumoService : ISalidaInsumoService
         return salidas.Select(s => MapDto(s));
     }
 
-    public async Task<SalidaInsumoDto> RegistrarAsync(RegistrarSalidaInsumoDto dto, string? registradoPor = null)
+    public Task<int> SiguienteTicketAsync() => TicketInventario.SiguienteAsync(_uow);
+
+    public async Task<SalidaInsumoDto> RegistrarAsync(RegistrarSalidaInsumoDto dto, string? registradoPor = null, int? ticketNumero = null)
     {
         var insumo = await _uow.Insumos.ObtenerPorIdAsync(dto.InsumoId)
             ?? throw new Exception($"Insumo {dto.InsumoId} no encontrado");
@@ -45,7 +47,8 @@ public class SalidaInsumoService : ISalidaInsumoService
             Cantidad = dto.Cantidad,
             Motivo = dto.Motivo,
             Observacion = dto.Observacion,
-            RegistradoPor = registradoPor
+            RegistradoPor = registradoPor,
+            TicketNumero = ticketNumero ?? await TicketInventario.SiguienteAsync(_uow)
         };
 
         insumo.StockActual -= dto.Cantidad;
@@ -74,6 +77,8 @@ public class SalidaInsumoService : ISalidaInsumoService
         }
 
         var resultados = new List<SalidaInsumoDto>();
+        // Todas las líneas del lote comparten el mismo número de ticket.
+        var ticketNumero = await TicketInventario.SiguienteAsync(_uow);
         foreach (var linea in dto.Lineas)
         {
             var resultado = await RegistrarAsync(new RegistrarSalidaInsumoDto
@@ -82,7 +87,7 @@ public class SalidaInsumoService : ISalidaInsumoService
                 Cantidad = linea.Cantidad,
                 Motivo = dto.Motivo,
                 Observacion = dto.Observacion,
-            }, registradoPor);
+            }, registradoPor, ticketNumero);
             resultados.Add(resultado);
         }
         return resultados;
@@ -98,6 +103,7 @@ public class SalidaInsumoService : ISalidaInsumoService
         Fecha = s.Fecha,
         Motivo = s.Motivo,
         Observacion = s.Observacion,
-        RegistradoPor = s.RegistradoPor
+        RegistradoPor = s.RegistradoPor,
+        TicketNumero = s.TicketNumero
     };
 }

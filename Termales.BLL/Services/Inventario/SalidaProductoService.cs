@@ -17,7 +17,7 @@ public class SalidaProductoService : ISalidaProductoService
         return salidas.Select(s => MapDto(s));
     }
 
-    public async Task<SalidaProductoDto> RegistrarAsync(RegistrarSalidaProductoDto dto)
+    public async Task<SalidaProductoDto> RegistrarAsync(RegistrarSalidaProductoDto dto, string? registradoPor = null)
     {
         var producto = await _uow.Productos.ObtenerPorIdAsync(dto.ProductoId)
             ?? throw new Exception($"Producto {dto.ProductoId} no encontrado");
@@ -35,7 +35,9 @@ public class SalidaProductoService : ISalidaProductoService
             ProductoId = dto.ProductoId,
             Cantidad = dto.Cantidad,
             Motivo = dto.Motivo,
-            Observacion = dto.Observacion
+            Observacion = dto.Observacion,
+            TicketNumero = await TicketInventario.SiguienteAsync(_uow),
+            RegistradoPor = registradoPor
         };
 
         producto.Stock -= dto.Cantidad;
@@ -47,12 +49,14 @@ public class SalidaProductoService : ISalidaProductoService
         return MapDto(salida, producto.Nombre);
     }
 
-    public async Task<IEnumerable<SalidaProductoDto>> RegistrarLoteAsync(RegistrarSalidaProductoLoteDto dto)
+    public async Task<IEnumerable<SalidaProductoDto>> RegistrarLoteAsync(RegistrarSalidaProductoLoteDto dto, string? registradoPor = null)
     {
         if (string.IsNullOrWhiteSpace(dto.Motivo))
             throw new InvalidOperationException("El motivo es requerido.");
 
         var resultados = new List<SalidaProductoDto>();
+        // Todas las líneas del lote comparten el mismo número de ticket.
+        var ticketNumero = await TicketInventario.SiguienteAsync(_uow);
         foreach (var linea in dto.Lineas)
         {
             var producto = await _uow.Productos.ObtenerPorIdAsync(linea.ProductoId)
@@ -67,7 +71,9 @@ public class SalidaProductoService : ISalidaProductoService
                 ProductoId = linea.ProductoId,
                 Cantidad = linea.Cantidad,
                 Motivo = dto.Motivo,
-                Observacion = dto.Observacion
+                Observacion = dto.Observacion,
+                TicketNumero = ticketNumero,
+                RegistradoPor = registradoPor
             };
 
             producto.Stock -= linea.Cantidad;
@@ -79,6 +85,14 @@ public class SalidaProductoService : ISalidaProductoService
 
         await _uow.GuardarCambiosAsync();
         return resultados;
+    }
+
+    public Task<int> SiguienteTicketAsync() => TicketInventario.SiguienteAsync(_uow);
+
+    public async Task<IEnumerable<SalidaProductoDto>> ObtenerPorTicketAsync(int ticketNumero)
+    {
+        var salidas = await _uow.SalidasProducto.ObtenerPorTicketAsync(ticketNumero);
+        return salidas.Select(s => MapDto(s)).ToList();
     }
 
     public async Task<IEnumerable<SalidaProductoDto>> ObtenerHistorialAsync(
@@ -96,6 +110,8 @@ public class SalidaProductoService : ISalidaProductoService
         Cantidad = s.Cantidad,
         Fecha = s.Fecha,
         Motivo = s.Motivo,
-        Observacion = s.Observacion
+        Observacion = s.Observacion,
+        TicketNumero = s.TicketNumero,
+        RegistradoPor = s.RegistradoPor
     };
 }

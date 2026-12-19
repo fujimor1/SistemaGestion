@@ -49,6 +49,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmpleadoService, EmpleadoService>();
         services.AddScoped<IUsuarioService, UsuarioService>();
         services.AddScoped<IHabitacionService, HabitacionService>();
+        services.AddScoped<IReservaHabitacionService, ReservaHabitacionService>();
         services.AddScoped<IPaqueteBanioService, PaqueteBanioService>();
 
         // Comedor

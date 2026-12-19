@@ -22,6 +22,7 @@ public class UnitOfWork : IUnitOfWork
     public IPiscinaRepository Piscinas { get; }
     public IHabitacionRepository Habitaciones { get; }
     public IHabitacionItemRepository HabitacionItems { get; }
+    public IReservaHabitacionRepository ReservasHabitacion { get; }
     public IServicioRepository Servicios { get; }
     public IPagoRepository Pagos { get; }
     public IEmpleadoRepository Empleados { get; }
@@ -55,6 +56,7 @@ public class UnitOfWork : IUnitOfWork
         Piscinas = new PiscinaRepository(context);
         Habitaciones = new HabitacionRepository(context);
         HabitacionItems = new HabitacionItemRepository(context);
+        ReservasHabitacion = new ReservaHabitacionRepository(context);
         Servicios = new ServicioRepository(context);
         Pagos = new PagoRepository(context);
         Empleados = new EmpleadoRepository(context);

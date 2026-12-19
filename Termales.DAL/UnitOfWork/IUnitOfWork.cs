@@ -13,6 +13,7 @@ public interface IUnitOfWork : IDisposable
     IPiscinaRepository Piscinas { get; }
     IHabitacionRepository Habitaciones { get; }
     IHabitacionItemRepository HabitacionItems { get; }
+    IReservaHabitacionRepository ReservasHabitacion { get; }
     IServicioRepository Servicios { get; }
     IPagoRepository Pagos { get; }
     IEmpleadoRepository Empleados { get; }
